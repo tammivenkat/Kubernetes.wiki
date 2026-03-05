@@ -1,67 +1,42 @@
 Step 4 — Fresh Install (We Do It Properly)
 
-We will reinstall k3s in a controlled way and observe:
+We will install k3s in a controlled way and observe:
 
 What processes start
-
 What ports open
-
 What network interfaces appear
-
 What directories are created
 
 Install command (standard single node):
 
-curl -sfL https://get.k3s.io | sh -
+### curl -sfL https://get.k3s.io | sh -
 
 After install:
 
+Run:
 sudo kubectl get nodes
-🔥 What We Will Learn During Reinstall
+
+🔥 What We Will Learn During install
 While installing, we’ll analyze:
 
 API Server process
-
 Embedded scheduler
-
 Controller manager
-
 containerd
-
 flannel
-
 etcd/sqlite
 
-You will understand:
-
-How k3s bundles everything in one binary
-
-🎯 Once You Uninstall
-
-Send me output of:
-
-ip a
-
-Then we confirm clean state before reinstalling.
-
-Now we are entering real SRE foundation mode 🔥
-
-
-
-
-
+You will understand" How k3s bundles everything in one binary
 
 🚀 Step 1 — Install k3s (Controlled Way)
 
 Run:
 
-curl -sfL https://get.k3s.io | sh -
+### curl -sfL https://get.k3s.io | sh -
 
 Wait until installation completes.
 
 🚀 Step 2 — Immediately Observe System
-
-After install, run these commands one by one and send outputs:
 
 1️⃣ Check service
 systemctl status k3s --no-pager
@@ -73,7 +48,6 @@ ps aux | grep k3s
 sudo ss -lntp
 
 Look for:
-
 6443 (API Server)
 
 4️⃣ Check network interfaces
