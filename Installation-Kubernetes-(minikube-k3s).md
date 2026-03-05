@@ -70,20 +70,13 @@ sudo kubectl get nodes
 In k3s:
 
 API Server
-
 Scheduler
-
 Controller Manager
-
 containerd
-
 kubelet
-
 flannel
 
-All run inside one binary
-
-Unlike kubeadm clusters, k3s is compact.
+All run inside one binary, Unlike kubeadm clusters, k3s is compact.
 
 You will now understand:
 
@@ -96,10 +89,6 @@ What changes in single-node setup
 We first study:
 
 Control plane internals
-
 System pods
-
 Network creation
-
 Runtime architecture
-
