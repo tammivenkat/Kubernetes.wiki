@@ -9,16 +9,17 @@ Create systemd service ourselves
 Start and inspect deeply
 
 ✅ Step 1 — Decide Version (Pin It)
-You previously ran:
-v1.34.4+k3s1
+In my previous lab ran which is stable: v1.34.4+k3s1
 
 We’ll install the same version for consistency.
 Set version variable: VERSION="v1.34.4+k3s1"
 
 ✅ Step 2 — Download Binary
 curl -LO https://github.com/k3s-io/k3s/releases/download/${VERSION}/k3s
+
 ✅ Step 3 — Download SHA256 Checksum
 curl -LO https://github.com/k3s-io/k3s/releases/download/${VERSION}/sha256sum-amd64.txt
+
 ✅ Step 4 — Verify Integrity
 
 Get expected checksum:
@@ -30,23 +31,16 @@ Now calculate local checksum: sha256sum k3s
 
 If they do → integrity verified.
 
-Send me confirmation like:
-
-Checksum matched ✅
-
-Only then we proceed.
+We have to proceed if Checksum matched.
 
 ✅ Step 5 — Install Binary
 chmod +x k3s
 sudo mv k3s /usr/local/bin/
 
 Verify:
-
 k3s --version
 
-You should see:
-
-k3s version v1.34.4+k3s1
+You should see: k3s version v1.34.4+k3s1
 
 🚀 Step 6 — Create Systemd Service (Manual Way)
 
@@ -54,8 +48,7 @@ Now we create service file:
 
 sudo vi /etc/systemd/system/k3s.service
 
-Paste this:
-
+Paste below content:
 [Unit]
 Description=Lightweight Kubernetes
 Documentation=https://k3s.io
@@ -72,7 +65,7 @@ LimitNPROC=1048576
 [Install]
 WantedBy=multi-user.target
 
-Save and exit.
+Save the file and exit.
 
 ✅ Step 7 — Start Service
 sudo systemctl daemon-reload
@@ -88,33 +81,25 @@ systemctl status k3s --no-pager
 After it starts, we inspect:
 
 What processes are running
-
 What ports opened (6443 etc.)
-
 What directories were created
-
 What network interfaces appeared (cni0, flannel.1)
-
 What system pods exist
 
 You will understand how k3s bundles:
 
 API Server
-
 Scheduler
-
 Controller Manager
-
 containerd
-
 kubelet
-
 flannel
 
 All inside one binary.
 
-👉 Download + verify as normal user (venkat)
+👉 We can Download + verify as normal user (venkat) or root user
 👉 Install + move to system paths + create service as root (sudo)
+Note:- Binary should owned by root user
 
 🧠 Principle: Least Privilege
 
@@ -130,13 +115,12 @@ curl -LO ...
 sha256sum ...
 grep ...
 chmod +x k3s
+chown root:root k3s
 
 Why?
 
 You're only downloading files to your home directory
-
 No system modification
-
 No security risk
 
 🔴 Root (sudo required)
@@ -154,11 +138,8 @@ Why?
 Because you're:
 
 Writing to /usr/local/bin
-
 Writing to /etc/systemd
-
 Starting privileged daemon
-
 Binding to port 6443
 
 🚨 Important
@@ -170,7 +151,7 @@ sudo curl ... | sudo sh
 That's exactly what we are avoiding.
 
 🎯 Correct Order For You
-As venkat:
+As normal user venkat:
 VERSION="v1.34.4+k3s1"
 curl -LO https://github.com/k3s-io/k3s/releases/download/${VERSION}/k3s
 curl -LO https://github.com/k3s-io/k3s/releases/download/${VERSION}/sha256sum-amd64.txt
@@ -185,18 +166,37 @@ sudo vi /etc/systemd/system/k3s.service
 
 🔥 This Is Real Production Practice
 
-In enterprise environments:
-
-Binary downloaded by CI pipeline
+Note:- In enterprise environments: Binary downloaded by CI pipeline
 
 Verified
-
 Stored in artifact repository
-
 Installed with privilege separation
 
-You are now learning proper operational hygiene.
+We are now learning proper operational hygiene.
 
 Go ahead and perform download + checksum as venkat.
 
 Tell me if checksum matched. 🔥
+
+That single binary is running:
+
+API Server
+Controller Manager
+Scheduler
+Embedded datastore
+containerd
+kubelet
+CNI
+CoreDNS
+kube-proxy
+
+All bundled. This is why k3s is lightweight.
+
+
+
+
+
+
+
+
+
