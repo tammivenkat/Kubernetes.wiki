@@ -247,6 +247,16 @@ What datastore is used
 What service CIDR is
 What pod CIDR is
 
+Run:
+
+kubectl get nodes
+kubectl get pods -A
+
+Paste output.
+
+Now the real Kubernetes deep dive begins. 🔥
+
+
 
 
 
