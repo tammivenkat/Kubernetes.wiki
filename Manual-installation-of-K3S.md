@@ -192,6 +192,60 @@ kube-proxy
 
 All bundled. This is why k3s is lightweight.
 
+🚀 Next: Validate Cluster Properly
+
+By default, kubeconfig is created at:
+
+/etc/rancher/k3s/k3s.yaml
+
+But your normal user cannot access it yet.
+
+✅ Step 1 — Configure kubectl for venkat
+
+Run:
+sudo cat /etc/rancher/k3s/k3s.yaml
+
+You’ll see cluster config.
+
+Now copy it for your user:
+
+mkdir -p ~/.kube
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo chown venkat:venkat ~/.kube/config
+
+Very important: The file contains 127.0.0.1, so no modification needed since this is local server.
+
+
+✅ Step 2 — Test Cluster
+kubectl get nodes
+
+You should see:
+
+NAME             STATUS   ROLES                  AGE   VERSION
+ubuntu-srelab    Ready    control-plane,master   ...   v1.34.4+k3s1
+
+Then:
+
+kubectl get pods -A
+
+You should see system pods like:
+
+coredns
+metrics-server
+local-path-provisioner
+traefik
+helm-install-traefik
+
+
+🔎 Now We Inspect Like SRE
+
+After you run kubectl get pods -A, we will analyze:
+
+What namespaces exist
+What CNI is used
+What datastore is used
+What service CIDR is
+What pod CIDR is
 
 
 
