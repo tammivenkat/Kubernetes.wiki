@@ -297,5 +297,172 @@ kube-proxy
 
 All bundled, This is why k3s is lightweight.
 
+🚀 Next: Validate Cluster Properly
+
+### By default, kubeconfig is created at:
+
+/etc/rancher/k3s/k3s.yaml
+
+But your normal user cannot access it yet.
+
+### ✅ Step 1 — Configure kubectl for normal user venkat
+
+Run:
+
+sudo cat /etc/rancher/k3s/k3s.yaml
+
+You’ll see cluster config.
+
+Now copy it for your user:
+
+mkdir -p ~/.kube
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo chown venkat:venkat ~/.kube/config
+
+Very important:
+
+The file contains 127.0.0.1, so no modification needed since this is local server.
+
+Also, we may get below error message while running below command.
+
+venkat@ubuntu-srelab:~$ kubectl get nodes 
+Command 'kubectl' not found, but can be installed with: sudo snap install kubectl 
+venkat@ubuntu-srelab:~$
+
+👌 this is expected.
+
+Because we manually installed K3s, it does NOT install kubectl globally.
+
+But here is something important:
+
+👉 k3s already includes kubectl inside the binary.
+
+instead we can use below command:
+
+k3s kubectl
+
+OR we can configure alias:
+echo 'alias kubectl="k3s kubectl"' >> ~/.bashrc
+source ~/.bashrc
+
+✅ Step 2 — Test Cluster
+kubectl get nodes
+
+You should see:
+venkat@ubuntu-srelab:~$ kubectl get nodes
+NAME            STATUS   ROLES           AGE     VERSION
+ubuntu-srelab   Ready    control-plane   6d15h   v1.34.4+k3s1
+
+venkat@ubuntu-srelab:~$ kubectl get pods -A
+NAMESPACE     NAME                                      READY   STATUS      RESTARTS      AGE
+kube-system   coredns-695cbbfcb9-mm9nf                  1/1     Running     2 (13m ago)   6d15h
+kube-system   helm-install-traefik-crd-wm886            0/1     Completed   0             6d15h
+kube-system   helm-install-traefik-h7ps5                0/1     Completed   2             6d15h
+kube-system   local-path-provisioner-546dfc6456-nr74b   1/1     Running     2 (13m ago)   6d15h
+kube-system   metrics-server-c8774f4f4-4x2th            1/1     Running     2 (13m ago)   6d15h
+kube-system   svclb-traefik-b1cc2035-774qs              2/2     Running     4 (13m ago)   6d15h
+kube-system   traefik-55db578d67-qtkct                  1/1     Running     2 (13m ago)   6d15h
+venkat@ubuntu-srelab:~$
+
+🔥 Beautiful. Clean cluster. Fresh control plane. Exactly what we want.
+
+You now have a fully working K3s cluster.
+
+Let’s dissect it like an SRE.
+
+🧠 1️⃣ Node Analysis
+ubuntu-srelab   Ready   control-plane   v1.34.4+k3s1
+
+Observations:
+
+Single node cluster
+
+Node is both:
+
+Control Plane
+
+Worker
+
+Version matches installed binary
+
+Node is Ready → kubelet healthy
+
+🧠 2️⃣ System Pods Breakdown
+
+From kube-system namespace:
+
+✅ DNS
+coredns-695cbbfcb9-mm9nf
+
+👉 CoreDNS
+
+Handles:
+
+Service discovery
+
+Internal DNS resolution
+
+pod-to-service communication
+
+✅ Metrics
+metrics-server-c8774f4f4-4x2th
+
+👉 Metrics Server
+
+Provides:
+
+CPU/memory usage
+
+Required for kubectl top
+
+Used by HPA (Horizontal Pod Autoscaler)
+
+✅ Storage
+local-path-provisioner
+
+👉 Default lightweight dynamic storage provisioner
+
+Creates:
+
+/var/lib/rancher/k3s/storage
+
+This is why PVCs work out-of-box.
+
+✅ Ingress Controller
+traefik
+helm-install-traefik
+svclb-traefik
+
+👉 Traefik
+
+k3s automatically installs Traefik as:
+
+Ingress Controller
+
+Load balancer (for NodePort simulation)
+
+That svclb-traefik pod is k3s internal service load balancer.
+
+🔎 3️⃣ What Is NOT Visible?
+
+You don’t see:
+
+kube-apiserver
+
+kube-scheduler
+
+kube-controller-manager
+
+etcd
+
+Because in k3s:
+
+👉 They run inside the single k3s process.
+
+Check with:
+
+ps aux | grep k3s
+
+You’ll see everything bundled.
 
 
