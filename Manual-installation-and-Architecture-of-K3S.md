@@ -684,5 +684,283 @@ Starting kube-controller-manager
 
 They are there — just embedded.
 
+## ### A️⃣ Inspect Kubernetes Networking (CNI + iptables)
+
+Your cluster uses Flannel CNI, which is the default in K3s.
+
+### Step A1 — Check network interfaces
+
+Run:
+
+ip a
+
+You should now see something like:
+
+cni0
+flannel.1
+
+Explanation:
+
+Interface	Purpose
+cni0	        Bridge connecting all pods
+flannel.1	VXLAN overlay network
+eth0	        Node network
+lo	        Loopback
+
+Pod traffic flow:
+
+Pod → veth → cni0 → flannel → eth0 → other nodes
+
+### Step A2 — Check pod network
+
+Run:
+
+kubectl get pods -A -o wide
+
+venkat@ubuntu-srelab:~$ kubectl get pods -A -o wide
+NAMESPACE     NAME                                      READY   STATUS      RESTARTS       AGE     IP           NODE            NOMINATED NODE   READINESS GATES
+kube-system   coredns-695cbbfcb9-mm9nf                  1/1     Running     2 (110m ago)   6d17h   10.42.0.18   ubuntu-srelab   <none>           <none>
+kube-system   helm-install-traefik-crd-wm886            0/1     Completed   0              6d17h   <none>       ubuntu-srelab   <none>           <none>
+kube-system   helm-install-traefik-h7ps5                0/1     Completed   2              6d17h   <none>       ubuntu-srelab   <none>           <none>
+kube-system   local-path-provisioner-546dfc6456-nr74b   1/1     Running     2 (110m ago)   6d17h   10.42.0.15   ubuntu-srelab   <none>           <none>
+kube-system   metrics-server-c8774f4f4-4x2th            1/1     Running     2 (110m ago)   6d17h   10.42.0.17   ubuntu-srelab   <none>           <none>
+kube-system   svclb-traefik-b1cc2035-774qs              2/2     Running     4 (110m ago)   6d17h   10.42.0.14   ubuntu-srelab   <none>           <none>
+kube-system   traefik-55db578d67-qtkct                  1/1     Running     2 (110m ago)   6d17h   10.42.0.16   ubuntu-srelab   <none>           <none>
+venkat@ubuntu-srelab:~$
+
+You should see Pod IPs like:
+
+10.42.0.x
+
+This matches your Pod CIDR:
+
+10.42.0.0/24
+
+### Step A3 — Inspect iptables rules
+
+Run:
+
+sudo iptables -t nat -L -n | head -30
+venkat@ubuntu-srelab:~$ sudo iptables -t nat -L -n | head -30
+Chain PREROUTING (policy ACCEPT)
+target     prot opt source               destination
+KUBE-SERVICES  all  --  0.0.0.0/0            0.0.0.0/0            /* kubernetes service portals */
+CNI-HOSTPORT-DNAT  all  --  0.0.0.0/0            0.0.0.0/0            ADDRTYPE match dst-type LOCAL
+
+Chain INPUT (policy ACCEPT)
+target     prot opt source               destination
+
+Chain OUTPUT (policy ACCEPT)
+target     prot opt source               destination
+KUBE-SERVICES  all  --  0.0.0.0/0            0.0.0.0/0            /* kubernetes service portals */
+CNI-HOSTPORT-DNAT  all  --  0.0.0.0/0            0.0.0.0/0            ADDRTYPE match dst-type LOCAL
+
+Chain POSTROUTING (policy ACCEPT)
+target     prot opt source               destination
+CNI-HOSTPORT-MASQ  all  --  0.0.0.0/0            0.0.0.0/0            /* CNI portfwd requiring masquerade */
+KUBE-POSTROUTING  all  --  0.0.0.0/0            0.0.0.0/0            /* kubernetes postrouting rules */
+FLANNEL-POSTRTG  all  --  0.0.0.0/0            0.0.0.0/0            /* flanneld masq */
+
+Chain CNI-DN-896cb4943d0b3a9896dc1 (1 references)
+target     prot opt source               destination
+CNI-HOSTPORT-SETMARK  tcp  --  10.42.0.0/24         0.0.0.0/0            tcp dpt:80
+CNI-HOSTPORT-SETMARK  tcp  --  127.0.0.1            0.0.0.0/0            tcp dpt:80
+DNAT       tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:80 to:10.42.0.14:80
+CNI-HOSTPORT-SETMARK  tcp  --  10.42.0.0/24         0.0.0.0/0            tcp dpt:443
+CNI-HOSTPORT-SETMARK  tcp  --  127.0.0.1            0.0.0.0/0            tcp dpt:443
+DNAT       tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:443 to:10.42.0.14:443
+
+Chain CNI-HOSTPORT-DNAT (2 references)
+target     prot opt source               destination
+venkat@ubuntu-srelab:~$
 
 
+Important chains created by Kubernetes:
+
+Chain	Purpose
+KUBE-SERVICES	Service routing
+KUBE-NODEPORTS	NodePort handling
+KUBE-POSTROUTING	SNAT for pods
+CNI-*	CNI networking
+
+This is how kube-proxy implements services.
+
+### B️⃣ Inspect Datastore (SQLite)
+
+By default, k3s does NOT run etcd.
+
+Check:
+
+ls /var/lib/rancher/k3s/server/db/
+
+You should see:
+
+state.db
+
+That is SQLite.
+
+### Inspect database
+
+Install sqlite tool:
+
+sudo apt install sqlite3
+
+Then:
+sudo sqlite3 /var/lib/rancher/k3s/server/db/state.db
+List tables:
+.tables
+You will see Kubernetes objects stored there.
+Exit:
+.quit
+
+This replaces etcd in small clusters.
+
+venkat@ubuntu-srelab:~$ sudo apt install sqlite3
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+Suggested packages:
+  sqlite3-doc
+The following NEW packages will be installed:
+  sqlite3
+0 upgraded, 1 newly installed, 0 to remove and 5 not upgraded.
+Need to get 769 kB of archives.
+After this operation, 1,874 kB of additional disk space will be used.
+Get:1 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 sqlite3 amd64 3.37.2-2ubuntu0.5 [769 kB]
+Fetched 769 kB in 3s (264 kB/s)
+Selecting previously unselected package sqlite3.
+(Reading database ... 216923 files and directories currently installed.)
+Preparing to unpack .../sqlite3_3.37.2-2ubuntu0.5_amd64.deb ...
+Unpacking sqlite3 (3.37.2-2ubuntu0.5) ...
+Setting up sqlite3 (3.37.2-2ubuntu0.5) ...
+Processing triggers for man-db (2.10.2-1) ...
+venkat@ubuntu-srelab:~$ sudo sqlite3 /var/lib/rancher/k3s/server/db/state.db
+SQLite version 3.37.2 2022-01-06 13:25:41
+Enter ".help" for usage hints.
+sqlite> .tables
+kine
+sqlite> .schema kine
+CREATE TABLE kine
+                        (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                name INTEGER,
+                                created INTEGER,
+                                deleted INTEGER,
+                                create_revision INTEGER,
+                                prev_revision INTEGER,
+                                lease INTEGER,
+                                value BLOB,
+                                old_value BLOB
+                        );
+CREATE INDEX kine_name_index ON kine (name);
+CREATE INDEX kine_name_id_index ON kine (name,id);
+CREATE INDEX kine_id_deleted_index ON kine (id,deleted);
+CREATE INDEX kine_prev_revision_index ON kine (prev_revision);
+CREATE UNIQUE INDEX kine_name_prev_revision_uindex ON kine (name, prev_revision);
+sqlite> SELECT name FROM kine LIMIT 20;
+/bootstrap/8e6855c63c26
+/registry/apiextensions.k8s.io/customresourcedefinitions/accesscontrolpolicies.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/addons.k3s.cattle.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/aiservices.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiauths.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apibundles.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apicatalogitems.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiplans.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiportalauths.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiportals.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiratelimits.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apis.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiversions.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/backendtlspolicies.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/etcdsnapshotfiles.k3s.cattle.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/gatewayclasses.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/gateways.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/grpcroutes.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/helmchartconfigs.helm.cattle.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/helmcharts.helm.cattle.io
+sqlite> SELECT name FROM kine LIMIT 30;
+/bootstrap/8e6855c63c26
+/registry/apiextensions.k8s.io/customresourcedefinitions/accesscontrolpolicies.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/addons.k3s.cattle.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/aiservices.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiauths.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apibundles.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apicatalogitems.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiplans.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiportalauths.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiportals.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiratelimits.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apis.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/apiversions.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/backendtlspolicies.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/etcdsnapshotfiles.k3s.cattle.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/gatewayclasses.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/gateways.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/grpcroutes.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/helmchartconfigs.helm.cattle.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/helmcharts.helm.cattle.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/httproutes.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/ingressroutes.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/ingressroutetcps.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/ingressrouteudps.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/managedapplications.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/managedsubscriptions.hub.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/middlewares.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/middlewaretcps.traefik.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/referencegrants.gateway.networking.k8s.io
+/registry/apiextensions.k8s.io/customresourcedefinitions/serverstransports.traefik.io
+sqlite> SELECT name FROM kine WHERE name LIKE '%coredns%';
+/registry/clusterrolebindings/system:coredns
+/registry/clusterroles/system:coredns
+/registry/configmaps/kube-system/coredns
+/registry/deployments/kube-system/coredns
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.1899b1f196684d3f
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.1899b1f196684d3f
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf5382174574
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf5382174574
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf53826144d0
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf53826144d0
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf540019ac3c
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf540019ac3c
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf543a2e70ec
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf543a2e70ec
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf5444b407e8
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf5444b407e8
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf5452efeca0
+/registry/events/kube-system/coredns-695cbbfcb9-mm9nf.189baf5452efeca0
+/registry/events/kube-system/coredns.189baf547368119c
+/registry/events/kube-system/coredns.189baf547368119c
+/registry/events/kube-system/coredns.189baf54ac1e97cc
+/registry/events/kube-system/coredns.189baf54ac1e97cc
+/registry/k3s.cattle.io/addons/kube-system/coredns
+/registry/pods/kube-system/coredns-695cbbfcb9-mm9nf
+/registry/replicasets/kube-system/coredns-695cbbfcb9
+/registry/serviceaccounts/kube-system/coredns
+sqlite>
+sqlite> .quit
+venkat@ubuntu-srelab:~$
+
+🧠 What You Just Saw (Very Important)
+
+Normal Kubernetes:
+
+kube-apiserver
+        ↓
+etcd
+        ↓
+/registry/pods
+/registry/services
+
+Your cluster:
+
+k3s API server
+        ↓
+kine layer
+        ↓
+SQLite database
+        ↓
+state.db
+
+So Kubernetes still believes it is talking to etcd.
+
+But actually it is SQLite.
