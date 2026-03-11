@@ -8,19 +8,19 @@ Install manually
 Create systemd service ourselves
 Start and inspect deeply
 
-✅ Step 1 — Decide Version (Pin It)
+### ✅ Step 1 — Decide Version (Pin It)
 In my previous lab ran which is stable: v1.34.4+k3s1
 
 We’ll install the same version for consistency.
 Set version variable: VERSION="v1.34.4+k3s1"
 
-✅ Step 2 — Download Binary
+### ✅ Step 2 — Download Binary
 curl -LO https://github.com/k3s-io/k3s/releases/download/${VERSION}/k3s
 
-✅ Step 3 — Download SHA256 Checksum
+### ✅ Step 3 — Download SHA256 Checksum
 curl -LO https://github.com/k3s-io/k3s/releases/download/${VERSION}/sha256sum-amd64.txt
 
-✅ Step 4 — Verify Integrity
+### ✅ Step 4 — Verify Integrity
 
 Get expected checksum:
 
@@ -33,7 +33,7 @@ If they do → integrity verified.
 
 We have to proceed if Checksum matched.
 
-✅ Step 5 — Install Binary
+### ✅ Step 5 — Install Binary
 chmod +x k3s
 sudo mv k3s /usr/local/bin/
 
@@ -42,7 +42,7 @@ k3s --version
 
 You should see: k3s version v1.34.4+k3s1
 
-🚀 Step 6 — Create Systemd Service (Manual Way)
+### 🚀 Step 6 — Create Systemd Service (Manual Way)
 
 Now we create service file:
 
@@ -67,7 +67,7 @@ WantedBy=multi-user.target
 
 Save the file and exit.
 
-✅ Step 7 — Start Service
+### ✅ Step 7 — Start Service
 sudo systemctl daemon-reload
 sudo systemctl enable k3s
 sudo systemctl start k3s
@@ -256,11 +256,46 @@ Paste output.
 
 Now the real Kubernetes deep dive begins. 🔥
 
+🧠 What Will Happen Internally
 
+When you start it, k3s will:
 
+Create /var/lib/rancher/k3s
+Start containerd
+Start API server (port 6443)
+Start embedded etcd (or SQLite)
+Deploy CoreDNS
+Deploy flannel CNI
+Deploy metrics-server
 
+All from one binary.
 
+venkat@ubuntu-srelab:~$ sudo systemctl stop k3s 
+venkat@ubuntu-srelab:~$ sudo systemctl start k3s 
+venkat@ubuntu-srelab:~$ systemctl status k3s --no-pager 
+● k3s.service - Lightweight Kubernetes Loaded: loaded (/etc/systemd/system/k3s.service; enabled; vendor preset: enabled) Active: active (running) since Wed 2026-03-04 18:36:04 IST; 8s ago Docs: https://k3s.io Main PID: 27339 (k3s-server) Tasks: 52 (limit: 2226) Memory: 405.1M CPU: 9.793s CGroup: /system.slice/k3s.service ├─27339 "/usr/local/bin/k3s server" ├─27357 "containerd " "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" ""… ├─27937 /var/lib/rancher/k3s/data/cni/portmap ├─27986 /var/lib/rancher/k3s/data/4a9584f4b72a328dc77a958636e91442257c1890aaa66f0508b3604bf676dbdd/bin/containerd-shim-runc-v2 -name… ├─28013 /var/lib/rancher/k3s/data/cni/flannel ├─28020 runc --root /run/containerd/runc/k8s.io --log /run/k3s/containerd/io.containerd.runtime.v2.task/k8s.io/74f2be18e942fec0c4dfd… └─28031 /usr/sbin/iptables -t nat -C CNI-DN-57862f3b94cc161557ee3 -p tcp --dport 80 -s 10.42.0.10/24 -j CNI-HOSTPORT-SETMARK --wait Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.216289 27339 controllermanager.go:781] "Started controller" controller="repl…ontroller" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.220824 27339 replica_set.go:243] "Starting controller" name="replicationcontroller" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.220898 27339 shared_informer.go:349] "Waiting for caches to sync" controller…ontroller" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.242450 27339 controllermanager.go:781] "Started controller" controller="cron…ontroller" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.243177 27339 controllermanager.go:733] "Controller is disabled by a feature …stBundle"] Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.243443 27339 cronjob_controllerv2.go:145] "Starting cronjob controller v2" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.243453 27339 shared_informer.go:349] "Waiting for caches to sync" controller="cronjob" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.332475 27339 controllermanager.go:781] "Started controller" controller="pod-…ontroller" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.333754 27339 gc_controller.go:99] "Starting GC controller" Mar 04 18:36:12 ubuntu-srelab k3s[27339]: I0304 18:36:12.333780 27339 shared_informer.go:349] "Waiting for caches to sync" controller="GC" Hint: Some lines were ellipsized, use -l to show in full. 
+venkat@ubuntu-srelab:~$
 
+### 🧠 First Important Observation
+
+From status:
+
+Main PID: 27339 (k3s-server)
+Memory: 405.1M
+
+That single binary is running:
+
+API Server
+Controller Manager
+Scheduler
+Embedded datastore
+containerd
+kubelet
+CNI
+CoreDNS
+kube-proxy
+
+All bundled, This is why k3s is lightweight.
 
 
 
