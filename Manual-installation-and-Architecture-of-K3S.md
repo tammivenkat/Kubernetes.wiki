@@ -964,3 +964,114 @@ state.db
 So Kubernetes still believes it is talking to etcd.
 
 But actually it is SQLite.
+
+
+### 🚀 Next Step (Networking Deep Dive)
+
+Now we move back to Step A networking inspection, which is one of the most important skills for debugging Kubernetes.
+
+Run these commands and paste the output:
+
+ip a | grep flannel -A2
+ip a | grep cni -A2
+kubectl get pods -A -o wide
+sudo iptables -t nat -L -n | head -40
+
+Then I will show you:
+
+• how pod networking actually works
+• how services route traffic
+• how kube-proxy programs iptables
+
+This is where most Kubernetes production debugging happens. 🔥
+2️⃣ Why We Used -A2 with ip a
+
+Command:
+
+ip a
+
+(from iproute2) prints network interfaces like this:
+
+5: flannel.1: <BROADCAST,MULTICAST,UP>
+    inet 10.42.0.0/32
+    inet6 fe80::...
+
+If we run only:
+
+ip a | grep flannel
+
+We would see only the first line:
+
+5: flannel.1: <BROADCAST,MULTICAST,UP>
+
+But we also want the IP address lines below it.
+
+So we use:
+
+grep flannel -A2
+
+Output becomes:
+
+5: flannel.1: <BROADCAST,MULTICAST,UP>
+    inet 10.42.0.0/32
+    inet6 fe80::...
+
+That is why -A2 is used.
+
+3️⃣ Other Useful grep Context Flags
+
+These are extremely useful in SRE / troubleshooting.
+
+Flag	Meaning	Example
+-A	After lines	grep error -A5 logfile
+-B	Before lines	grep error -B3 logfile
+-C	Context (before + after)	grep error -C3 logfile
+
+Example:
+
+grep flannel -C2
+
+Output:
+
+previous line
+flannel.1 interface
+next line
+4️⃣ Real Production Example
+
+Example when debugging Kubernetes logs:
+
+journalctl -u k3s | grep error -A10
+
+This shows the error plus the next 10 lines, which usually contain the root cause.
+
+5️⃣ Why SREs Use This Trick
+
+Instead of reading thousands of lines, we quickly extract:
+
+the relevant line
+
+the surrounding context
+
+Example debugging:
+
+iptables rules
+network interfaces
+kubelet logs
+container logs
+
+✅ So in your command:
+
+grep flannel -A2
+
+means:
+
+show flannel line + 2 lines after
+
+If you want, I can also show you a very powerful Linux debugging trick most DevOps engineers miss:
+
+grep -n
+grep -r
+grep -E
+grep -v
+
+These 4 options make troubleshooting 10× faster in production systems.
