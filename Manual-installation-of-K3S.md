@@ -210,7 +210,9 @@ You’ll see cluster config.
 Now copy it for your user:
 
 mkdir -p ~/.kube
+
 sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+
 sudo chown venkat:venkat ~/.kube/config
 
 Very important: The file contains 127.0.0.1, so no modification needed since this is local server.
@@ -342,7 +344,9 @@ instead we can use below command:
 k3s kubectl
 
 OR we can configure alias:
+
 echo 'alias kubectl="k3s kubectl"' >> ~/.bashrc
+
 source ~/.bashrc
 
 ✅ Step 2 — Test Cluster
@@ -370,24 +374,20 @@ You now have a fully working K3s cluster.
 
 Let’s dissect it like an SRE.
 
-🧠 1️⃣ Node Analysis
+### 🧠 1️⃣ Node Analysis
 ubuntu-srelab   Ready   control-plane   v1.34.4+k3s1
 
 Observations:
 
 Single node cluster
 
-Node is both:
-
-Control Plane
-
-Worker
+Node is both: Control Plane and Worker
 
 Version matches installed binary
 
 Node is Ready → kubelet healthy
 
-🧠 2️⃣ System Pods Breakdown
+### 🧠 2️⃣ System Pods Breakdown
 
 From kube-system namespace:
 
@@ -399,9 +399,7 @@ coredns-695cbbfcb9-mm9nf
 Handles:
 
 Service discovery
-
 Internal DNS resolution
-
 pod-to-service communication
 
 ✅ Metrics
@@ -412,9 +410,7 @@ metrics-server-c8774f4f4-4x2th
 Provides:
 
 CPU/memory usage
-
 Required for kubectl top
-
 Used by HPA (Horizontal Pod Autoscaler)
 
 ✅ Storage
@@ -438,7 +434,6 @@ svclb-traefik
 k3s automatically installs Traefik as:
 
 Ingress Controller
-
 Load balancer (for NodePort simulation)
 
 That svclb-traefik pod is k3s internal service load balancer.
@@ -448,11 +443,8 @@ That svclb-traefik pod is k3s internal service load balancer.
 You don’t see:
 
 kube-apiserver
-
 kube-scheduler
-
 kube-controller-manager
-
 etcd
 
 Because in k3s:
@@ -464,5 +456,233 @@ Check with:
 ps aux | grep k3s
 
 You’ll see everything bundled.
+
+venkat@ubuntu-srelab:~$ ps aux | grep k3s
+root         608 14.2 12.1 1836632 518032 ?      Ssl  10:33   6:25 /usr/local/bin/k3s server
+root        1908  0.1  0.2 1239852 10392 ?       Sl   10:33   0:03 /var/lib/rancher/k3s/data/4a9584f4b72a328dc77a958636e91442257c1890aaa66f0508b3604bf676dbdd/bin/containerd-shim-runc-v2 -namespace k8s.io -id a26a2959a266c76dfed52156e52730993d1739e55a9e165511894594358f74c9 -address /run/k3s/containerd/containerd.sock
+root        1967  0.0  0.2 1239852 10812 ?       Sl   10:33   0:02 /var/lib/rancher/k3s/data/4a9584f4b72a328dc77a958636e91442257c1890aaa66f0508b3604bf676dbdd/bin/containerd-shim-runc-v2 -namespace k8s.io -id 10293cbbe5451e5fa3b6c1c490946f961cb64d9fdc3821560510ec87b9628f40 -address /run/k3s/containerd/containerd.sock
+root        2065  0.0  0.1 1239852 8548 ?        Sl   10:33   0:02 /var/lib/rancher/k3s/data/4a9584f4b72a328dc77a958636e91442257c1890aaa66f0508b3604bf676dbdd/bin/containerd-shim-runc-v2 -namespace k8s.io -id d43d531ae9252bfb7da96a90a1f5f24a7f779cc29c55a033ea615c1937508d23 -address /run/k3s/containerd/containerd.sock
+root        2090  0.0  0.2 1239852 10496 ?       Sl   10:33   0:02 /var/lib/rancher/k3s/data/4a9584f4b72a328dc77a958636e91442257c1890aaa66f0508b3604bf676dbdd/bin/containerd-shim-runc-v2 -namespace k8s.io -id 75d765f335f70188e1e8eab829dc13244e31b61f21a96e864c50feb01592c95f -address /run/k3s/containerd/containerd.sock
+root        2341  0.0  0.2 1239852 8824 ?        Sl   10:33   0:02 /var/lib/rancher/k3s/data/4a9584f4b72a328dc77a958636e91442257c1890aaa66f0508b3604bf676dbdd/bin/containerd-shim-runc-v2 -namespace k8s.io -id 354e4346e932b2795741bcbdcb374847f71381630abfc6c4cb3380c40eb8d33a -address /run/k3s/containerd/containerd.sock
+venkat      6725  0.0  0.0   9212  2432 pts/1    S+   11:18   0:00 grep --color=auto k3s
+venkat@ubuntu-srelab:~$ ip a
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host
+       valid_lft forever preferred_lft forever
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    link/ether 00:15:5d:01:07:03 brd ff:ff:ff:ff:ff:ff
+    inet 172.19.16.156/20 brd 172.19.31.255 scope global dynamic noprefixroute eth0
+       valid_lft 83585sec preferred_lft 83585sec
+    inet6 fe80::1935:4859:47f7:5760/64 scope link noprefixroute
+       valid_lft forever preferred_lft forever
+3: flannel.1: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue state UNKNOWN group default
+    link/ether 86:e6:99:46:f6:58 brd ff:ff:ff:ff:ff:ff
+    inet 10.42.0.0/32 scope global flannel.1
+       valid_lft forever preferred_lft forever
+    inet6 fe80::84e6:99ff:fe46:f658/64 scope link
+       valid_lft forever preferred_lft forever
+4: cni0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue state UP group default qlen 1000
+    link/ether b2:f0:b7:76:4a:c5 brd ff:ff:ff:ff:ff:ff
+    inet 10.42.0.1/24 brd 10.42.0.255 scope global cni0
+       valid_lft forever preferred_lft forever
+    inet6 fe80::b0f0:b7ff:fe76:4ac5/64 scope link
+       valid_lft forever preferred_lft forever
+5: vethbd0a8ebf@if2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue master cni0 state UP group default
+    link/ether 52:ef:06:72:c3:53 brd ff:ff:ff:ff:ff:ff link-netns cni-b0e6a261-788d-14bb-1db1-cc897e4bf361
+    inet6 fe80::50ef:6ff:fe72:c353/64 scope link
+       valid_lft forever preferred_lft forever
+6: veth39ce2e7e@if2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue master cni0 state UP group default
+    link/ether 6e:09:9e:cc:6e:cd brd ff:ff:ff:ff:ff:ff link-netns cni-0e67b8dd-1276-e8c7-ad65-f3283b49aa9a
+    inet6 fe80::6c09:9eff:fecc:6ecd/64 scope link
+       valid_lft forever preferred_lft forever
+7: veth72d26cb0@if2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue master cni0 state UP group default
+    link/ether 56:ad:a0:85:e4:21 brd ff:ff:ff:ff:ff:ff link-netns cni-30dd987b-178d-a991-6e32-4ce46653f80b
+    inet6 fe80::54ad:a0ff:fe85:e421/64 scope link
+       valid_lft forever preferred_lft forever
+8: veth07a65c99@if2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue master cni0 state UP group default
+    link/ether 7e:34:eb:20:f7:fb brd ff:ff:ff:ff:ff:ff link-netns cni-7c58fb2c-0391-72d0-9166-44bebfb42b60
+    inet6 fe80::7c34:ebff:fe20:f7fb/64 scope link
+       valid_lft forever preferred_lft forever
+9: veth7fecc8a6@if2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue master cni0 state UP group default
+    link/ether 5e:02:f3:d7:f4:c2 brd ff:ff:ff:ff:ff:ff link-netns cni-41f47682-23f7-50c5-e5b7-0449893d1e26
+    inet6 fe80::5c02:f3ff:fed7:f4c2/64 scope link
+       valid_lft forever preferred_lft forever
+venkat@ubuntu-srelab:~$
+
+## 🧠 Architecture Summary (Your Current Lab)
+Linux Host
+  └── systemd
+        └── k3s.service
+              ├── API Server
+              ├── Controller Manager
+              ├── Scheduler
+              ├── containerd
+              ├── kubelet
+              ├── flannel
+              └── embedded datastore
+
+Single binary. Full Kubernetes.
+
+You’re not seeing:
+
+kube-apiserver
+kube-scheduler
+kube-controller-manager
+etcd
+
+Because in K3s they are embedded inside the single k3s process.
+
+### 🧠 Why You Don’t See Separate Processes
+
+In standard Kubernetes (kubeadm setup), you would see:
+
+kube-apiserver
+kube-scheduler
+kube-controller-manager
+etcd
+
+Each as a separate process or static pod.
+
+But in k3s:
+
+👉 All control plane components are compiled into one Go binary.
+
+That binary internally starts:
+
+API Server
+Scheduler
+Controller Manager
+Cloud Controller
+Embedded datastore
+kubelet
+containerd
+
+So Linux only shows:
+/usr/local/bin/k3s server
+
+Everything is running as goroutines inside that process.
+
+### 🧠 How to Prove API Server Is Running
+
+Check port 6443:
+
+sudo ss -lntp | grep 6443
+
+You’ll see:
+
+venkat@ubuntu-srelab:~$ sudo ss -lntp | grep 6443
+LISTEN 0      4096               *:6443             *:*    users:(("k3s-server",pid=608,fd=12))
+venkat@ubuntu-srelab:~$
+
+That confirms:
+
+👉 kube-apiserver is running inside k3s process.
+
+
+
+### 🧠 What About etcd?
+
+Important detail:
+
+By default, single-node k3s does NOT use etcd.
+
+It uses:
+
+👉 SQLite (embedded datastore)
+
+That’s why you don’t see etcd process.
+
+Check datastore location:
+
+sudo ls /var/lib/rancher/k3s/server/db/
+
+You’ll likely see:
+venkat@ubuntu-srelab:~$ sudo ls /var/lib/rancher/k3s/server/db/
+etcd  state.db  state.db-shm  state.db-wal
+venkat@ubuntu-srelab:~$
+
+
+That is SQLite.
+
+If you run k3s in HA mode (--cluster-init), then it runs embedded etcd.
+
+### 🧠 Your Pod CIDR Observation
+
+You saw:
+
+podCIDR: 10.42.0.0/24
+
+Earlier it was mentioned /16.
+
+Here’s the subtle detail:
+
+Cluster-wide Pod CIDR pool: 10.42.0.0/16
+
+Per-node allocation: /24
+
+Since you have only one node:
+
+10.42.0.0/24
+
+is allocated to that node.
+
+That is correct behavior
+
+
+### 🧠 Why containerd-shim Processes Are Visible
+
+These processes:
+
+containerd-shim-runc-v2
+
+Represent running containers for:
+
+CoreDNS
+metrics-server
+traefik
+local-path-provisioner
+
+Each pod → container → shim process.
+
+That’s normal container runtime behavior.
+
+
+
+## 🧠 Architecture Comparison
+🔹 kubeadm (Traditional)
+kube-apiserver (process)
+kube-scheduler (process)
+kube-controller-manager (process)
+etcd (process)
+kubelet (process)
+containerd (process)
+🔹 k3s
+k3s (single process)
+ ├── apiserver
+ ├── scheduler
+ ├── controller-manager
+ ├── sqlite (default)
+ ├── kubelet
+ └── containerd
+
+That’s why k3s is lightweight.
+
+### 🔎 Want to See Internal Components?
+
+Run:
+
+sudo journalctl -u k3s | grep "Starting"
+
+You’ll see log lines like:
+
+Starting kube-apiserver
+Starting kube-scheduler
+Starting kube-controller-manager
+
+They are there — just embedded.
+
 
 
